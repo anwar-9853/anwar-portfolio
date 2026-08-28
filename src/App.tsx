@@ -29,8 +29,35 @@ function App() {
   const [audioPlaying, setAudioPlaying] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // ============================================================
+  // API CONFIGURATION
+  // ============================================================
+
   const API_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:8000";
+    import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+  // ============================================================
+  // AUDIO URL HELPER
+  // ============================================================
+
+  const getAudioUrl = (audioUrl?: string | null) => {
+    if (!audioUrl) {
+      return undefined;
+    }
+
+    // Backend already returned an absolute URL.
+    if (
+      audioUrl.startsWith("http://") ||
+      audioUrl.startsWith("https://")
+    ) {
+      return audioUrl;
+    }
+
+    // Backend returned a relative URL such as:
+    // /audio/response_xxxxx.wav
+    return `${API_URL}${audioUrl.startsWith("/") ? "" : "/"}${audioUrl}`;
+  };
 
   // ============================================================
   // SEND MESSAGE TO AI
@@ -74,12 +101,24 @@ function App() {
       });
 
       if (!response.ok) {
-        throw new Error(
-          `AI backend request failed: ${response.status}`
-        );
+        let errorMessage = `AI backend request failed: ${response.status}`;
+
+        try {
+          const errorData = await response.json();
+
+          if (errorData?.detail) {
+            errorMessage = errorData.detail;
+          }
+        } catch {
+          // Ignore JSON parsing errors.
+        }
+
+        throw new Error(errorMessage);
       }
 
       const data: ChatResponse = await response.json();
+
+      const normalizedAudioUrl = getAudioUrl(data.audio_url);
 
       // Add AI response.
       setMessages((prev) => [
@@ -87,7 +126,7 @@ function App() {
         {
           role: "assistant",
           content: data.response,
-          audioUrl: data.audio_url ?? undefined,
+          audioUrl: normalizedAudioUrl,
         },
       ]);
 
@@ -95,15 +134,17 @@ function App() {
       // AUTOMATIC VOICE PLAYBACK
       // ========================================================
 
-      if (data.audio_url) {
+      if (normalizedAudioUrl) {
         setTimeout(() => {
-          if (!audioRef.current) {
+          const audio = audioRef.current;
+
+          if (!audio) {
             return;
           }
 
-          audioRef.current.src = data.audio_url as string;
+          audio.src = normalizedAudioUrl;
 
-          audioRef.current
+          audio
             .play()
             .then(() => {
               setAudioPlaying(true);
@@ -124,7 +165,7 @@ function App() {
         {
           role: "assistant",
           content:
-            "I'm currently unable to connect to Anwar's AI assistant. Please make sure the AI backend is running.",
+            "I'm currently unable to connect to Anwar's AI assistant. Please try again in a moment.",
         },
       ]);
     } finally {
@@ -183,10 +224,17 @@ function App() {
       setAudioPlaying(false);
     };
 
+    const handleError = () => {
+      setAudioPlaying(false);
+      console.error("Audio element failed to load.");
+    };
+
     audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("error", handleError);
 
     return () => {
       audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("error", handleError);
     };
   }, []);
 
@@ -205,13 +253,11 @@ function App() {
 
   return (
     <main className="site">
-
       {/* ======================================================
           NAVBAR
       ====================================================== */}
 
       <nav className="navbar">
-
         <a href="/" className="logo">
           AB<span>.</span>
         </a>
@@ -230,7 +276,6 @@ function App() {
           <MessageCircle size={17} />
           Ask my AI
         </button>
-
       </nav>
 
       {/* ======================================================
@@ -238,9 +283,7 @@ function App() {
       ====================================================== */}
 
       <section className="hero">
-
         <div className="hero-main">
-
           <p className="eyebrow">
             AI / MLOPS ENGINEER · ADDIS ABABA, ETHIOPIA
           </p>
@@ -259,11 +302,7 @@ function App() {
           </p>
 
           <div className="hero-actions">
-
-            <a
-              href="#work"
-              className="primary-button"
-            >
+            <a href="#work" className="primary-button">
               View my work
               <ArrowUpRight size={18} />
             </a>
@@ -276,13 +315,10 @@ function App() {
             >
               GitHub
             </a>
-
           </div>
-
         </div>
 
         <div className="hero-meta">
-
           <div>
             <span>FOCUS</span>
             <strong>AI Systems</strong>
@@ -297,9 +333,7 @@ function App() {
             <span>BUILDING</span>
             <strong>Intelligent Products</strong>
           </div>
-
         </div>
-
       </section>
 
       {/* ======================================================
@@ -307,54 +341,35 @@ function App() {
       ====================================================== */}
 
       <section className="statement">
-
         <p>
           I don't just train models.
           <br />
-          <strong>
-            I build the systems around them.
-          </strong>
+          <strong>I build the systems around them.</strong>
         </p>
-
       </section>
 
       {/* ======================================================
           PROJECTS
       ====================================================== */}
 
-      <section
-        id="work"
-        className="section"
-      >
-
+      <section id="work" className="section">
         <div className="section-header">
-
-          <p className="eyebrow">
-            SELECTED WORK
-          </p>
+          <p className="eyebrow">SELECTED WORK</p>
 
           <h2>
             Engineering intelligent systems
             with practical outcomes.
           </h2>
-
         </div>
 
         <div className="project-grid">
-
           {/* PROJECT 01 */}
 
           <article className="project-card featured">
-
             <div>
+              <p className="project-number">01</p>
 
-              <p className="project-number">
-                01
-              </p>
-
-              <h3>
-                End-to-End MLOps Salary Prediction
-              </h3>
+              <h3>End-to-End MLOps Salary Prediction</h3>
 
               <p>
                 A complete machine learning lifecycle covering
@@ -364,14 +379,10 @@ function App() {
                 containerization, Docker Hub, and AWS EC2
                 deployment.
               </p>
-
             </div>
 
             <div className="project-footer">
-
-              <span>
-                MLflow · FastAPI · Docker · AWS EC2
-              </span>
+              <span>MLflow · FastAPI · Docker · AWS EC2</span>
 
               <a
                 href="https://github.com/anwar-9853/mlflow-linear-regression-mlops"
@@ -381,24 +392,16 @@ function App() {
               >
                 <ArrowUpRight size={20} />
               </a>
-
             </div>
-
           </article>
 
           {/* PROJECT 02 */}
 
           <article className="project-card">
-
             <div>
+              <p className="project-number">02</p>
 
-              <p className="project-number">
-                02
-              </p>
-
-              <h3>
-                SMS Spam Detection
-              </h3>
+              <h3>SMS Spam Detection</h3>
 
               <p>
                 A deep learning NLP system for detecting spam
@@ -406,11 +409,9 @@ function App() {
                 Encoder, with an interactive Streamlit
                 application for real-time predictions.
               </p>
-
             </div>
 
             <div className="project-footer">
-
               <span>
                 Bi-LSTM · USE · NLP · TensorFlow · Streamlit
               </span>
@@ -423,24 +424,16 @@ function App() {
               >
                 <ArrowUpRight size={20} />
               </a>
-
             </div>
-
           </article>
 
           {/* PROJECT 03 */}
 
           <article className="project-card">
-
             <div>
+              <p className="project-number">03</p>
 
-              <p className="project-number">
-                03
-              </p>
-
-              <h3>
-                AI Voice Assistant
-              </h3>
+              <h3>AI Voice Assistant</h3>
 
               <p>
                 A conversational AI application combining
@@ -449,11 +442,9 @@ function App() {
                 Whisper for speech recognition and Piper TTS
                 for voice synthesis.
               </p>
-
             </div>
 
             <div className="project-footer">
-
               <span>
                 Python · LLM · Whisper · Piper TTS · Gradio
               </span>
@@ -466,24 +457,16 @@ function App() {
               >
                 <ArrowUpRight size={20} />
               </a>
-
             </div>
-
           </article>
 
           {/* PROJECT 04 */}
 
           <article className="project-card">
-
             <div>
+              <p className="project-number">04</p>
 
-              <p className="project-number">
-                04
-              </p>
-
-              <h3>
-                End-to-End Weather AI Agent
-              </h3>
+              <h3>End-to-End Weather AI Agent</h3>
 
               <p>
                 An agentic AI application that uses tool
@@ -492,11 +475,9 @@ function App() {
                 The system connects AI reasoning with external
                 APIs and real-world communication workflows.
               </p>
-
             </div>
 
             <div className="project-footer">
-
               <span>
                 LangGraph · AI Agents · Tool Calling · APIs · Automation
               </span>
@@ -509,40 +490,27 @@ function App() {
               >
                 <ArrowUpRight size={20} />
               </a>
-
             </div>
-
           </article>
-
         </div>
-
       </section>
 
       {/* ======================================================
           ABOUT
       ====================================================== */}
 
-      <section
-        id="about"
-        className="section about"
-      >
-
+      <section id="about" className="section about">
         <div>
-
-          <p className="eyebrow">
-            ABOUT
-          </p>
+          <p className="eyebrow">ABOUT</p>
 
           <h2>
             From machine learning
             <br />
             to production systems.
           </h2>
-
         </div>
 
         <div className="about-copy">
-
           <p>
             I'm Anwar Beshir, an AI and MLOps engineer
             focused on building reliable machine learning
@@ -572,52 +540,32 @@ function App() {
             Connect on LinkedIn
             <ArrowUpRight size={17} />
           </a>
-
         </div>
-
       </section>
 
       {/* ======================================================
           EXPERIENCE
       ====================================================== */}
 
-      <section
-        id="experience"
-        className="section experience"
-      >
-
+      <section id="experience" className="section experience">
         <div className="section-header">
-
-          <p className="eyebrow">
-            EXPERIENCE
-          </p>
+          <p className="eyebrow">EXPERIENCE</p>
 
           <h2>
             Building across
             <br />
             technology and business.
           </h2>
-
         </div>
 
         <div className="experience-list">
-
           <article className="experience-item">
-
             <div className="experience-meta">
-
-              <span>
-                2023 — 2024
-              </span>
-
-              <span>
-                Addis Ababa, Ethiopia
-              </span>
-
+              <span>2023 — 2024</span>
+              <span>Addis Ababa, Ethiopia</span>
             </div>
 
             <div className="experience-content">
-
               <h3>
                 Sales Development Representative /
                 Business Development Strategist
@@ -632,27 +580,16 @@ function App() {
                 development, supporting customer relationships,
                 market development, and commercial operations.
               </p>
-
             </div>
-
           </article>
 
           <article className="experience-item">
-
             <div className="experience-meta">
-
-              <span>
-                2022 — Present
-              </span>
-
-              <span>
-                Addis Ababa, Ethiopia
-              </span>
-
+              <span>2022 — Present</span>
+              <span>Addis Ababa, Ethiopia</span>
             </div>
 
             <div className="experience-content">
-
               <h3>
                 AI / MLOps Engineer & Machine Learning Builder
               </h3>
@@ -664,27 +601,17 @@ function App() {
                 focus on moving from experimentation toward
                 production-ready systems.
               </p>
-
             </div>
-
           </article>
-
         </div>
-
       </section>
 
       {/* ======================================================
           CONTACT
       ====================================================== */}
 
-      <section
-        id="contact"
-        className="contact"
-      >
-
-        <p className="eyebrow">
-          LET'S BUILD
-        </p>
+      <section id="contact" className="contact">
+        <p className="eyebrow">LET'S BUILD</p>
 
         <h2>
           Have a problem worth
@@ -701,7 +628,6 @@ function App() {
         </a>
 
         <div className="socials">
-
           <a
             href="https://github.com/anwar-9853"
             target="_blank"
@@ -717,9 +643,7 @@ function App() {
           >
             LinkedIn
           </a>
-
         </div>
-
       </section>
 
       {/* ======================================================
@@ -727,15 +651,9 @@ function App() {
       ====================================================== */}
 
       <footer>
+        <span>© 2026 Anwar Beshir</span>
 
-        <span>
-          © 2026 Anwar Beshir
-        </span>
-
-        <span>
-          AI · MLOps · Engineering
-        </span>
-
+        <span>AI · MLOps · Engineering</span>
       </footer>
 
       {/* ======================================================
@@ -743,33 +661,23 @@ function App() {
       ====================================================== */}
 
       {aiOpen && (
-
         <div
           className="ai-overlay"
           onClick={closeAssistant}
         >
-
           <div
             className="ai-panel"
             onClick={(event) =>
               event.stopPropagation()
             }
           >
-
             {/* AI HEADER */}
 
             <div className="ai-panel-header">
-
               <div>
+                <p className="eyebrow">AI ASSISTANT</p>
 
-                <p className="eyebrow">
-                  AI ASSISTANT
-                </p>
-
-                <h3>
-                  Anwar's AI
-                </h3>
-
+                <h3>Anwar's AI</h3>
               </div>
 
               <button
@@ -779,24 +687,18 @@ function App() {
               >
                 <X size={19} />
               </button>
-
             </div>
 
             {/* AI MESSAGES */}
 
             <div className="ai-messages">
-
               {messages.length === 0 && (
-
                 <div className="ai-welcome">
-
                   <div className="ai-welcome-icon">
                     <Bot size={24} />
                   </div>
 
-                  <h4>
-                    Ask about Anwar
-                  </h4>
+                  <h4>Ask about Anwar</h4>
 
                   <p>
                     I can tell you about Anwar's projects,
@@ -805,7 +707,6 @@ function App() {
                   </p>
 
                   <div className="ai-suggestions">
-
                     <button
                       onClick={() =>
                         sendMessage(
@@ -845,19 +746,14 @@ function App() {
                     >
                       How can I work with Anwar?
                     </button>
-
                   </div>
-
                 </div>
-
               )}
 
               {/* CONVERSATION */}
 
               {messages.map((message, index) => (
-
                 <div key={index}>
-
                   <div
                     className={`ai-message ${message.role}`}
                   >
@@ -866,7 +762,6 @@ function App() {
 
                   {message.role === "assistant" &&
                     message.audioUrl && (
-
                       <button
                         className="ai-voice-button"
                         onClick={() =>
@@ -875,7 +770,6 @@ function App() {
                             : playVoice(message.audioUrl)
                         }
                       >
-
                         {audioPlaying ? (
                           <>
                             <Square size={14} />
@@ -887,31 +781,23 @@ function App() {
                             Listen
                           </>
                         )}
-
                       </button>
-
                     )}
-
                 </div>
-
               ))}
 
               {/* LOADING */}
 
               {loading && (
-
                 <div className="ai-message assistant">
                   Thinking...
                 </div>
-
               )}
-
             </div>
 
             {/* INPUT */}
 
             <div className="ai-input-area">
-
               <input
                 type="text"
                 value={input}
@@ -920,7 +806,6 @@ function App() {
                   setInput(event.target.value)
                 }
                 onKeyDown={(event) => {
-
                   if (
                     event.key === "Enter" &&
                     !event.shiftKey
@@ -928,39 +813,29 @@ function App() {
                     event.preventDefault();
                     sendMessage();
                   }
-
                 }}
                 disabled={loading}
               />
 
               <button
                 onClick={() => sendMessage()}
-                disabled={
-                  loading ||
-                  !input.trim()
-                }
+                disabled={loading || !input.trim()}
                 aria-label="Send message"
               >
                 <Send size={18} />
               </button>
-
             </div>
 
             {/* AUDIO */}
 
             <audio
               ref={audioRef}
-              onEnded={() =>
-                setAudioPlaying(false)
-              }
+              onEnded={() => setAudioPlaying(false)}
+              preload="auto"
             />
-
           </div>
-
         </div>
-
       )}
-
     </main>
   );
 }
