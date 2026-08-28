@@ -15,6 +15,7 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 80px;
 }
 
 body {
@@ -36,11 +37,15 @@ a {
 .navbar {
   height: 80px;
   max-width: 1240px;
-  margin: auto;
+  margin: 0 auto;
   padding: 0 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 999;
+  background: var(--background);
 }
 
 .logo {
@@ -336,6 +341,11 @@ footer {
 }
 
 @media (max-width: 800px) {
+  .navbar {
+    height: 72px;
+    padding: 0 20px;
+  }
+
   .nav-links {
     display: none;
   }
@@ -674,4 +684,24 @@ footer {
   color: white;
   border-color: var(--text);
   transform: translate(2px, -2px);
+}
+
+/* =========================================================
+   NAVIGATION / ANCHOR POSITIONING
+   ========================================================= */
+
+#about,
+#experience,
+#contact,
+#projects {
+  scroll-margin-top: 80px;
+}
+
+@media (max-width: 800px) {
+  #about,
+  #experience,
+  #contact,
+  #projects {
+    scroll-margin-top: 72px;
+  }
 }
