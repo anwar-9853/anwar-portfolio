@@ -35,7 +35,7 @@ function App() {
   // ============================================================
   const API_URL =
   import.meta.env.VITE_API_URL ||
-  "https://ellen-scale-bush-dir.trycloudflare.com";
+  "https://anwar-ai-assistant.onrender.com";
 
   // ============================================================
   // AUDIO URL HELPER
